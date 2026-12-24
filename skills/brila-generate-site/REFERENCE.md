@@ -252,6 +252,14 @@ the API's JSON. Translate it for the user rather than dumping raw JSON.
 - `API_KEY_ARG_REFUSED` — something passed the removed `--api-key` flag. Re-run with the key in the env
   or a key file, and let the user know that key is now in their shell history.
 - `MISSING_INPUT` — neither a business URL nor `--resume <id>` was given.
+- `BASE_NOT_ALLOWED` — `--base` / `$BRILA_API_BASE` points at a host the script will not send the key to.
+  It accepts `brila.ai` and its subdomains over https, plus loopback. For another host (a tunnel, a
+  private staging server) the user sets `BRILA_ALLOW_CUSTOM_BASE=1`; that host still needs https.
+- `BAD_OUTPUT_PATH` — the Markdown path is not usable: it must end in `.md` or `.markdown`, sit in an
+  existing directory, and not be a symlink or a directory. A bad `--md-out` is refused before any
+  request. If the refusal carries an `id`, the site exists: re-run with `--resume <id>`.
+- `EXPORT_REJECTED` — the export was over 10 MB or contained NUL bytes, so nothing was written. The site
+  exists: re-export over MCP or curl.
 - `NOT_READY` (`failed`) — generation failed server-side: try again, or try a different listing.
 - `NOT_READY` (timeout) — didn't finish within `--timeout`: resume polling on the same `id`, or raise `--timeout`.
 

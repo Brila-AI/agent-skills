@@ -22,10 +22,115 @@ Flow against /api/public/v1:
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import time
+from urllib.parse import urlsplit, urlunsplit
+
+# The API is the only host that receives the key. Loopback is allowed too, so the whole flow can
+# run against a local mock server, which has no TLS.
+API_DOMAIN = "brila.ai"
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+ALLOW_CUSTOM_BASE_ENV = "BRILA_ALLOW_CUSTOM_BASE"
+
+# A site export is prose. Ten megabytes is far more than any site produces.
+MAX_EXPORT_BYTES = 10 * 1024 * 1024
+MARKDOWN_SUFFIXES = (".md", ".markdown")
+
+_UNSAFE_FILENAME = re.compile(r"[^A-Za-z0-9._-]+")
+# Keeps out `%`, `\` and non-ASCII dots, which curl and urlsplit can read differently.
+_HOSTNAME = re.compile(r"[a-z0-9.-]+\Z")
+
+
+class InputRefused(ValueError):
+    """A caller- or server-supplied value the script will not act on."""
+
+
+def is_expected_host(host):
+    """True for the hosts this script is built to talk to: the API, and loopback for the mock."""
+    if host in LOOPBACK_HOSTS or host == API_DOMAIN:
+        return True
+    return host.endswith("." + API_DOMAIN) and _HOSTNAME.match(host) is not None
+
+
+def resolve_base(raw, allow_custom=False):
+    """Normalise the API base, or refuse it — this host is where the API key gets sent.
+
+    Allowed: brila.ai and its subdomains over https, and loopback over either scheme. Any other
+    host needs allow_custom (the BRILA_ALLOW_CUSTOM_BASE opt-in) and still has to use https.
+    Credentials in the URL are always refused: `https://api.brila.ai@evil.example` reads as the
+    API to a person and resolves to `evil.example` for curl.
+    """
+    try:
+        parsed = urlsplit(str(raw or "").strip())
+        host = (parsed.hostname or "").lower()
+        port = parsed.port
+    except ValueError as e:
+        raise InputRefused(f"the API base is not a valid URL: {e}") from e
+
+    if parsed.scheme not in ("http", "https"):
+        raise InputRefused("the API base must be an http:// or https:// URL")
+    if not host:
+        raise InputRefused("the API base has no host")
+    if parsed.username or parsed.password:
+        raise InputRefused("the API base must not carry credentials before the host — "
+                           "the part after '@' is the host that would receive your API key")
+    if not (is_expected_host(host) or allow_custom):
+        raise InputRefused(
+            f"refusing to send the Brila API key to {host}: the API base must be on {API_DOMAIN}. "
+            f"Set {ALLOW_CUSTOM_BASE_ENV}=1 if you deliberately point this at another host.")
+    if host not in LOOPBACK_HOSTS and parsed.scheme != "https":
+        raise InputRefused(f"refusing to send the Brila API key to {host} over plaintext http")
+
+    netloc = f"[{host}]" if ":" in host else host
+    if port is not None:
+        netloc = f"{netloc}:{port}"
+    return urlunsplit((parsed.scheme, netloc, parsed.path, "", "")).rstrip("/")
+
+
+def _filename_slug(value):
+    # Keep the last path segment only, so a name carrying separators can never escape a directory.
+    base = os.path.basename(str(value or "").replace("\\", "/").rstrip("/"))
+    slug = _UNSAFE_FILENAME.sub("-", base).strip(".-")[:100]
+    # Truncation can leave a trailing separator character behind.
+    return slug.strip(".-")
+
+
+def safe_site_filename(site_name, fallback):
+    """Turn the server's site_name into a bare filename that stays in its directory."""
+    return f"{_filename_slug(site_name) or _filename_slug(fallback) or 'site'}.md"
+
+
+def validate_out_path(path):
+    """Check an output path before anything is written to it, and return it absolute.
+
+    In an agent run --md-out is composed by a model, so it is treated as input. The location stays
+    free, but it has to name a Markdown file in an existing directory, and it must not be a
+    symlink, which would write through to a file the caller never named.
+    """
+    resolved = os.path.abspath(os.path.expanduser(str(path)))
+    if os.path.splitext(resolved)[1].lower() not in MARKDOWN_SUFFIXES:
+        raise InputRefused(
+            f"the Markdown output path must end in {' or '.join(MARKDOWN_SUFFIXES)}: {resolved}")
+    if not os.path.isdir(os.path.dirname(resolved)):
+        raise InputRefused(f"the directory for the Markdown output does not exist: {resolved}")
+    if os.path.islink(resolved):
+        raise InputRefused(f"refusing to write through a symlink: {resolved}")
+    if os.path.exists(resolved) and not os.path.isfile(resolved):
+        raise InputRefused(f"the Markdown output path is not an ordinary file: {resolved}")
+    return resolved
+
+
+def check_export_body(text, max_bytes=MAX_EXPORT_BYTES):
+    """Check the exported Markdown before it reaches the disk. Returns the text unchanged."""
+    size = len(text.encode("utf-8", "replace"))
+    if size > max_bytes:
+        raise InputRefused(f"the export is {size} bytes, over the {max_bytes}-byte limit")
+    if "\x00" in text:
+        raise InputRefused("the export contains NUL bytes, so it is not Markdown text")
+    return text
 
 
 def emit(obj):
@@ -156,6 +261,20 @@ def main():
                          "passed is now in your shell history."})
         return 2
 
+    # Check where the key would go before reading it, and where the Markdown would land before
+    # starting a paid generation. Neither check touches the network.
+    try:
+        api_root = resolve_base(args.base,
+                                allow_custom=os.environ.get(ALLOW_CUSTOM_BASE_ENV) == "1")
+    except InputRefused as e:
+        emit({"error": "BASE_NOT_ALLOWED", "message": str(e)})
+        return 2
+    try:
+        out_path = validate_out_path(args.md_out) if args.md_out else None
+    except InputRefused as e:
+        emit({"error": "BAD_OUTPUT_PATH", "message": str(e)})
+        return 2
+
     try:
         api_key = resolve_api_key(args.api_key_file)
     except OSError as e:
@@ -178,7 +297,7 @@ def main():
                          "too. Install curl (or open a shell that has it) and re-run."})
         return 2
 
-    base = args.base.rstrip("/") + "/api/public/v1"
+    base = api_root + "/api/public/v1"
 
     # 1. Start the generation — or resume an existing one (poll + export, no new job).
     if args.resume:
@@ -235,11 +354,23 @@ def main():
               "type": error_type(md), "body": safe_json(md), "id": gen_id})
         return 1
 
+    try:
+        check_export_body(md)
+    except InputRefused as e:
+        emit({"error": "EXPORT_REJECTED", "message": str(e), "id": gen_id})
+        return 1
+
     site_name = site.get("site_name") or gen_id
     # Default the Markdown into the project the user launched from: CLAUDE_PROJECT_DIR (set by
     # Claude Code to the project root) when present, otherwise the current working directory.
+    # The server chooses site_name, so it is reduced to a bare filename first.
     out_dir = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    md_path = args.md_out or os.path.join(out_dir, f"{site_name}.md")
+    try:
+        md_path = out_path or validate_out_path(
+            os.path.join(out_dir, safe_site_filename(site_name, gen_id)))
+    except InputRefused as e:
+        emit({"error": "BAD_OUTPUT_PATH", "message": str(e), "id": gen_id})
+        return 1
     # newline="\n" writes the export exactly as the API sent it; Windows text mode would otherwise
     # rewrite every LF as CRLF and the file would no longer match the site's content byte for byte.
     with open(md_path, "w", encoding="utf-8", newline="\n") as f:

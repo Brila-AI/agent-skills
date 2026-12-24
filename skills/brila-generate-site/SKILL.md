@@ -48,6 +48,8 @@ reviews widget from a site is a separate skill, `brila-widget`.)
     have them confirm and re-run.
 
 The API base defaults to production `https://api.brila.ai`; override with `BRILA_API_BASE` only if asked.
+The script sends the key only to `brila.ai`, its subdomains, or loopback. For any other host the user
+sets `BRILA_ALLOW_CUSTOM_BASE=1` themselves — **never set it for them**.
 
 ## Never let the user wait in silence (both paths)
 
@@ -114,7 +116,8 @@ running the script. Requires `curl` and Python 3 (see the README for dependencie
 Useful flags: `--api-key-file <path>` (a file holding the key, when it isn't in `BRILA_API_KEY` —
 there is deliberately no `--api-key`), `--md-out <path.md>` (where to write
 the Markdown; by default the **project root** — `$CLAUDE_PROJECT_DIR` if set, else the current
-directory — as `<site_name>.md`), `--base <url>`, `--poll-interval <sec>` (default 10),
+directory — as `<site_name>.md`; an explicit path must end in `.md`, sit in an existing directory and
+not be a symlink), `--base <url>`, `--poll-interval <sec>` (default 10),
 `--timeout <sec>` (default 600), `--resume <generation_id>` (poll + export an existing job instead of
 creating a new one — see below).
 
@@ -174,6 +177,10 @@ same `type` / `message` the script surfaces in its `{"error":...}` line. Common 
   and let the user know that key is now in their shell history.
 - `CURL_NOT_FOUND` — the script routes every request through `curl` and it isn't on PATH: ask the user
   to install it, or on Windows to run from Git Bash (which ships one).
+- `BASE_NOT_ALLOWED` — the API base is not a host the script sends the key to; fix `BRILA_API_BASE` / `--base`.
+- `BAD_OUTPUT_PATH` — the output path is not a usable `.md` file; pick another path (`--md-out`).
+- `EXPORT_REJECTED` — the export was not Markdown text or was over 10 MB, so nothing was written. The site
+  exists: re-export it, do not regenerate.
 - `403 SUBSCRIPTION_REQUIRED` — the API is a subscriber feature; an active Brila subscription is required.
 - `403 SITE_LIMIT_REACHED` — all site slots on the plan are used for this period; free a slot or upgrade.
 - `422 INSUFFICIENT_REVIEWS` — the business has too few reviews to generate a quality site.

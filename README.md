@@ -122,7 +122,9 @@ site) and `brila-widget` (build the embeddable reviews widget). You don't pick �
 
 - `BRILA_API_KEY` — your API key. Never passed as a command-line argument; there is no `--api-key` flag.
 - `BRILA_API_KEY_FILE` — path to a file holding the key instead (same as `--api-key-file`).
-- `BRILA_API_BASE` — API base (defaults to `https://api.brila.ai`).
+- `BRILA_API_BASE` — API base (defaults to `https://api.brila.ai`). The script sends the key only to
+  `brila.ai`, its subdomains (https), or loopback.
+- `BRILA_ALLOW_CUSTOM_BASE` — set to `1` to let the script use another https host (a tunnel, for example).
 
 ## Issues
 

@@ -5,6 +5,20 @@ Format: [Keep a Changelog](https://keepachangelog.com); versioning: [SemVer](htt
 The plugin version lives in three manifests that have to agree: `plugin.json`,
 `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
 
+## [Unreleased]
+
+The bundled script now checks where it sends the API key and what it writes to disk. The generation
+flow and the MCP path are unchanged.
+
+### Changed
+
+- `--base` / `$BRILA_API_BASE` accepts only `brila.ai` and its subdomains over https, or loopback.
+  Another https host needs `BRILA_ALLOW_CUSTOM_BASE=1`.
+- The default Markdown filename is built from a sanitized `site_name`.
+- `--md-out` must end in `.md` or `.markdown`, sit in an existing directory, and not be a symlink.
+  The `done` line now reports `markdown_path` as an absolute path.
+- An export over 10 MB or with NUL bytes is not written (`EXPORT_REJECTED`).
+
 ## [0.4.3] — 2026-12-26
 
 A documentation fix for section editing. The script, the generation flow and the MCP path are
