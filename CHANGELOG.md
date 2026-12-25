@@ -5,10 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com); versioning: [SemVer](htt
 The plugin version lives in three manifests that have to agree: `plugin.json`,
 `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
 
-## [Unreleased]
+## [0.4.3] — 2026-12-25
 
-The bundled script now checks where it sends the API key and what it writes to disk. The generation
-flow and the MCP path are unchanged.
+The bundled script now checks where it sends the API key and what it writes to disk. A script builds
+the reviews widget, and the widget now needs an API key. The generation flow and the MCP path are
+unchanged.
 
 ### Changed
 
