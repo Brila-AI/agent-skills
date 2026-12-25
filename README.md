@@ -110,8 +110,9 @@ intent):
 - **`/brila:widget <site id or live URL>`** — build a self-contained, embeddable **reviews widget** from
   a generated site's content, styled to match the store it will live on (Shopify / WordPress / Webflow).
 
-Both need an active subscription (over MCP you sign in with OAuth; only the script fallback uses an API
-key). Section editing, image uploads, custom domains, and
+Both need an active subscription. Over MCP you sign in with OAuth. The script fallback and the reviews
+widget use an API key: the widget is written by a bundled script, so review text never passes through
+the agent. Section editing, image uploads, custom domains, and
 listing/deleting sites all work by asking in plain language ("change the hero headline", "point
 example.com at my site") — the skill calls the API directly.
 

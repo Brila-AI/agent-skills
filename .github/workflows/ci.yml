@@ -45,3 +45,4 @@ jobs:
         with:
           python-version: '3.x'
       - run: python .github/scripts/smoke_cli.py
+      - run: python .github/scripts/smoke_reviews.py

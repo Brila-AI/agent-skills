@@ -18,6 +18,12 @@ flow and the MCP path are unchanged.
 - `--md-out` must end in `.md` or `.markdown`, sit in an existing directory, and not be a symlink.
   The `done` line now reports `markdown_path` as an absolute path.
 - An export over 10 MB or with NUL bytes is not written (`EXPORT_REJECTED`).
+- The reviews widget is built by the new `scripts/build_widget.py`, so review text never passes
+  through the agent. The widget now needs an API key, also when the MCP server is connected.
+- The widget skill opens a store page only when it is the user's own. Otherwise it asks for the brand
+  color and font.
+- A key pasted into the chat is no longer used: the skills ask the user to revoke it.
+- The checkout tool is used only when the user asks to subscribe.
 
 ## [0.4.3] — 2026-12-26
 
