@@ -103,6 +103,18 @@ with tempfile.TemporaryDirectory() as tmp:
           and (project / "копия.md").read_text(encoding="utf-8") == MARKDOWN,
           result.stdout + result.stderr)
 
+    # The server chooses the default file name, so it must not be able to replace the user's file.
+    exported.write_text("my own notes\n", encoding="utf-8")
+    result, done = run(["--resume", "g1", *common], project)
+    check("export: the default name never replaces an existing file",
+          exported.read_text(encoding="utf-8") == "my own notes\n"
+          and Path(done.get("markdown_path", "")).name == "kofeinya-unal-2.md",
+          result.stdout + result.stderr)
+    result, done = run(["--resume", "g1", *common], project)
+    check("export: an identical export is written to the same file again",
+          Path(done.get("markdown_path", "")).name == "kofeinya-unal-2.md"
+          and not (project / "kofeinya-unal-3.md").exists(), result.stdout + result.stderr)
+
 server.shutdown()
 print()
 print(f"{len(failures)} failure(s)" if failures else "ALL CHECKS PASSED")

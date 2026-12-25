@@ -117,8 +117,8 @@ running the script. Requires `curl` and Python 3 (see the README for dependencie
 Useful flags: `--api-key-file <path>` (a file holding the key, when it isn't in `BRILA_API_KEY` —
 there is deliberately no `--api-key`), `--md-out <path.md>` (where to write
 the Markdown; by default the **project root** — `$CLAUDE_PROJECT_DIR` if set, else the current
-directory — as `<site_name>.md`; an explicit path must end in `.md`, sit in an existing directory and
-not be a symlink), `--base <url>`, `--poll-interval <sec>` (default 10),
+directory — as `<site_name>.md`, or `<site_name>-2.md` if that name holds something else; an explicit
+path must end in `.md`, sit in an existing directory and not be a symlink), `--base <url>`, `--poll-interval <sec>` (default 10),
 `--timeout <sec>` (default 600), `--resume <generation_id>` (poll + export an existing job instead of
 creating a new one — see below).
 

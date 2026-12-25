@@ -15,6 +15,8 @@ flow is unchanged.
 
 - **A section edit could erase content.** The API replaces a section with what it receives, but the
   docs said to send only the changed fields. Every edit path now sends the whole section.
+- The default Markdown file no longer replaces an existing file with other content. The export goes to
+  `<site_name>-2.md` instead.
 
 ### Added
 

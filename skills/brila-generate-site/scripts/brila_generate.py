@@ -103,6 +103,29 @@ def safe_site_filename(site_name, fallback):
     return f"{_filename_slug(site_name) or _filename_slug(fallback) or 'site'}.md"
 
 
+def holds(path, text):
+    """True when the file already has exactly this text."""
+    try:
+        with open(path, "rb") as f:
+            return f.read(MAX_EXPORT_BYTES + 1) == text.encode("utf-8")
+    except OSError:
+        return False
+
+
+def free_path(path, text):
+    """The default output path: it never replaces a file that holds something else.
+
+    The server chooses the site name, so a site named `README` must not overwrite the project's own
+    README.md. An identical earlier export is reused.
+    """
+    stem, suffix = os.path.splitext(path)
+    candidate, number = path, 1
+    while os.path.lexists(candidate) and not holds(candidate, text):
+        number += 1
+        candidate = f"{stem}-{number}{suffix}"
+    return candidate
+
+
 def validate_out_path(path):
     """Check an output path before anything is written to it, and return it absolute.
 
@@ -373,7 +396,7 @@ def main():
     out_dir = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     try:
         md_path = out_path or validate_out_path(
-            os.path.join(out_dir, safe_site_filename(site_name, gen_id)))
+            free_path(os.path.join(out_dir, safe_site_filename(site_name, gen_id)), md))
     except InputRefused as e:
         emit({"error": "BAD_OUTPUT_PATH", "message": str(e), "id": gen_id})
         return 1
