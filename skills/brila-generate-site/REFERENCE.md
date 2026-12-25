@@ -31,9 +31,9 @@ Only needed when the MCP tools aren't available. The key is in the user's Brila 
   set -a; . ./.env; set +a; python3 scripts/brila_generate.py "<business_url>"
   ```
 
-**If the user pastes the key into the chat anyway,** use it — that's their call — but say once, plainly
-and without lecturing, that it's now stored in this conversation's history. Even then keep it out of the
-command line: have them save it to a key file or `BRILA_API_KEY`, and don't repeat the key in your reply.
+**If the user pastes the key into the chat anyway,** do not use it and do not repeat it. Say once,
+plainly and without lecturing, that it is now stored in this conversation's history. Ask them to revoke
+it, create a new one, and install the new one with a recipe above.
 
 Key-related failures: `MISSING_CREDENTIALS` (nothing configured), `KEY_FILE_UNREADABLE` (a key file was
 given but can't be read — it does **not** silently fall back to `BRILA_API_KEY`), `API_KEY_ARG_REFUSED`

@@ -33,9 +33,9 @@ This skill assumes the site already exists.
     When no key is configured, don't ask for it — have the user install it themselves (it's in their
     Brila account settings) and confirm: `export BRILA_API_KEY=…` in `~/.zshrc` (a bare `export` does
     **not** survive between separate commands), or a gitignored `.env` loaded in the *same* command as
-    the curl call (`set -a; . ./.env; set +a; curl …`). If they paste the key anyway, use it — their
-    call — but say once, plainly, that it's now in this conversation's history, and still keep it out of
-    the command line.
+    the curl call (`set -a; . ./.env; set +a; curl …`). If they paste the key anyway, do not use it
+    and do not repeat it: say once, plainly, that it's now in this conversation's history, and ask them
+    to revoke it, create a new one, and install the new one themselves.
 - **An existing Brila site** — you need its **site id**. If the user only gives the **live URL**
   (e.g. `https://monte-verde.brila.ai`), find the id by listing their sites and matching the URL —
   the `list_sites` MCP tool when available, else curl:

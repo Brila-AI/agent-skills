@@ -88,8 +88,9 @@ Everything else is a matching tool — prefer these over curl when the MCP serve
 `upload_image` / `list_uploads` / `delete_upload`; domains
 `add_domain` / `remove_domain` / `verify_domain` (or the one-step `connect_domain`);
 `set_section_image` (upload + set on a section in one call); `analyze_reviews`; `account_info`;
-`create_subscription_checkout` (start a subscription purchase — returns a payment link to give the user;
-works without an active subscription, so use it when the user needs to subscribe).
+`create_subscription_checkout` (only when the user asks to subscribe: it returns a link to the
+provider's payment page, the user pays there themselves, and you never enter payment details; it works
+without an active subscription).
 
 MCP tool errors carry the API's `type` / `message` — translate them for the user (see "Handling
 errors"); the meanings are the same as the script path.
