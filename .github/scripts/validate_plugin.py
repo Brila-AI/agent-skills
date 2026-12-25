@@ -186,13 +186,13 @@ check('the export is written with newline="\\n"',
 
 # --- 7. the documented commands can actually run on Windows -------------------
 DOCS = ("skills/brila-generate-site/SKILL.md", "commands/generate-site.md",
-        "skills/brila-widget/SKILL.md")
+        "skills/brila-widget/SKILL.md", "skills/brila-generate-site/REFERENCE.md")
 
 # One line, one invocation: "python3 ./scripts/x.py" or "python3 skills/.../x.py" are both relative
 # (an old whole-file regex required "scripts/" to sit directly after whitespace, so any other
 # prefix slipped past). \S* eats whatever precedes the filename — "./", a full relative path, a
 # quote, or $CLAUDE_PLUGIN_ROOT — so the captured group is the whole path token to classify below.
-INVOCATION = re.compile(r"(?:python3?|py\s+-3)\s+(\S*(?:brila_generate|build_widget)\.py)")
+INVOCATION = re.compile(r"(?:python3?|py\s+-3)\s+(\S*(?:brila_generate|build_widget|manage_site)\.py)")
 
 for rel in DOCS:
     text = (REPO / rel).read_text(encoding="utf-8")

@@ -195,11 +195,12 @@ The **full error table** (including editing/upload/domain errors) is in [REFEREN
 
 Listing sites, editing sections, uploading images, attaching a custom domain, deleting a site, and
 exporting HTML/JSON are all in **[REFERENCE.md](REFERENCE.md)** — read it when the user asks. Each
-has an MCP tool (preferred when connected) and a curl equivalent (the fallback); REFERENCE covers
-both. (An embeddable reviews widget from a site is a separate skill, `brila-widget`.)
+has an MCP tool (preferred when connected) and a fallback (the bundled `manage_site.py`, or curl for
+export); REFERENCE covers both. (An embeddable reviews widget from a site is a separate skill,
+`brila-widget`.)
 
-**An edit replaces the whole section.** Read the section first, then send back every field it
-returned, with your change in place. A field you leave out is erased.
+**An edit replaces the whole section.** When you edit over MCP, send back every field that
+`get_section` returned, with your change in place. A field you leave out is erased.
 
 ## Notes
 

@@ -8,8 +8,19 @@ The plugin version lives in three manifests that have to agree: `plugin.json`,
 ## [0.4.3] — 2026-12-25
 
 The bundled script now checks where it sends the API key and what it writes to disk. A script builds
-the reviews widget, and the widget now needs an API key. The generation flow and the MCP path are
-unchanged.
+the reviews widget, and the widget now needs an API key. A new script changes sites. The generation
+flow is unchanged.
+
+### Fixed
+
+- **A section edit could erase content.** The API replaces a section with what it receives, but the
+  docs said to send only the changed fields. Every edit path now sends the whole section.
+
+### Added
+
+- `scripts/manage_site.py`: lists sites, edits, hides and shows sections, uploads images, manages the
+  custom domain and deletes a site. Deletion requires `--confirm` with the site's URL. It replaces the
+  hand-written curl commands.
 
 ### Changed
 

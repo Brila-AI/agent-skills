@@ -170,7 +170,7 @@ def curl_auth_config(api_key):
     return f'header = "Api-Key: {escaped}"\n'
 
 
-def api_request(method, url, api_key, body=None):
+def api_request(method, url, api_key, body=None, upload=None):
     # -w appends "\n<http_code>" after the body so we can split status from payload.
     cmd = [
         "curl", "-sS", "--max-time", "60", "-X", method, url,
@@ -184,6 +184,12 @@ def api_request(method, url, api_key, body=None):
     ]
     if body is not None:
         cmd += ["-H", "Content-Type: application/json", "-d", json.dumps(body)]
+    directory = None
+    if upload is not None:
+        # curl gets a bare file name and runs in its directory: Windows curl can't open a path with
+        # characters outside the ANSI code page.
+        directory, name, content_type = upload
+        cmd += ["-F", f"file=@{name};type={content_type}"]
     try:
         # Decode the response as UTF-8 explicitly. `text=True` alone decodes with the platform's
         # locale encoding — UTF-8 on macOS/Linux, but the ANSI code page on Windows (cp1252, cp1251),
@@ -192,7 +198,7 @@ def api_request(method, url, api_key, body=None):
         # a single bad byte from killing a run the user has already paid for.
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=90,
                                 encoding="utf-8", errors="replace",
-                                input=curl_auth_config(api_key))
+                                input=curl_auth_config(api_key), cwd=directory)
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, str(e)
     if result.returncode != 0:
