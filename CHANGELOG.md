@@ -5,6 +5,40 @@ Format: [Keep a Changelog](https://keepachangelog.com); versioning: [SemVer](htt
 The plugin version lives in three manifests that have to agree: `plugin.json`,
 `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
 
+## [0.4.4] — 2026-12-26
+
+The bundled script now checks where it sends the API key and what it writes to disk. A script builds
+the reviews widget, and the widget now needs an API key. A new script changes sites. The generation
+flow is unchanged.
+
+### Fixed
+
+- The default Markdown file no longer replaces an existing file with other content. The export goes to
+  `<site_name>-2.md` instead.
+- The docs name the parameters of the MCP `delete_site` tool: `name`, `site_url` and `site_id`.
+
+### Added
+
+- `scripts/manage_site.py`: lists sites, edits, hides and shows sections, uploads images, manages the
+  custom domain and deletes a site. Every edit sends the whole section. Deletion requires `--confirm`
+  with the site's URL. It replaces the hand-written curl commands.
+
+### Changed
+
+- `--base` / `$BRILA_API_BASE` accepts only `brila.ai` and its subdomains over https, or loopback.
+  Another https host needs `BRILA_ALLOW_CUSTOM_BASE=1`.
+- The default Markdown filename is built from a sanitized `site_name`.
+- `--md-out` must end in `.md` or `.markdown`, sit in an existing directory, and not be a symlink.
+  The `done` line now reports `markdown_path` as an absolute path.
+- An export over 10 MB or with NUL bytes is not written (`EXPORT_REJECTED`).
+- The reviews widget is built by the new `scripts/build_widget.py`, so review text never passes
+  through the agent. The widget now needs an API key, also when the MCP server is connected.
+- The widget skill opens a store page only when it is the user's own. Otherwise it asks for the brand
+  color and font.
+- A key pasted into the chat is no longer used: the skills ask the user to revoke it.
+- The checkout tool is used only when the user asks to subscribe.
+- The agent asks for the user's yes before it deletes a site or changes a domain.
+
 ## [0.4.3] — 2026-12-26
 
 A documentation fix for section editing. The script, the generation flow and the MCP path are
