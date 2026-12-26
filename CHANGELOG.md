@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com); versioning: [SemVer](htt
 The plugin version lives in three manifests that have to agree: `plugin.json`,
 `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
 
-## [0.4.3] — 2026-12-25
+## [0.4.4] — 2026-12-26
 
 The bundled script now checks where it sends the API key and what it writes to disk. A script builds
 the reviews widget, and the widget now needs an API key. A new script changes sites. The generation
@@ -13,16 +13,15 @@ flow is unchanged.
 
 ### Fixed
 
-- **A section edit could erase content.** The API replaces a section with what it receives, but the
-  docs said to send only the changed fields. Every edit path now sends the whole section.
 - The default Markdown file no longer replaces an existing file with other content. The export goes to
   `<site_name>-2.md` instead.
+- The docs name the parameters of the MCP `delete_site` tool: `name`, `site_url` and `site_id`.
 
 ### Added
 
 - `scripts/manage_site.py`: lists sites, edits, hides and shows sections, uploads images, manages the
-  custom domain and deletes a site. Deletion requires `--confirm` with the site's URL. It replaces the
-  hand-written curl commands.
+  custom domain and deletes a site. Every edit sends the whole section. Deletion requires `--confirm`
+  with the site's URL. It replaces the hand-written curl commands.
 
 ### Changed
 

@@ -74,7 +74,7 @@ curl -s "$BRILA_API_BASE/api/public/v1/swagger_doc"   # public — no API key ne
 That's the complete OpenAPI 2.0 spec (machine-readable JSON; human-readable docs live at
 [developers.brila.ai](https://developers.brila.ai)). Read the spec for anything not below. The
 commands in each section are the **fallback**; when the MCP tool from the table above is available,
-call it instead (same ids, same data).
+call it instead. A tool can take other parameters than the command: follow the tool's description.
 
 ## Account & creation budget
 
@@ -106,7 +106,13 @@ custom domain is attached.
 
 The user can remove their own Brila site. This touches no file on the user's computer and no other
 customer's site. The site goes offline: name the site, say so, and wait for the
-user's yes. The script deletes only when `--confirm` repeats the site's URL:
+user's yes.
+
+Over MCP, `delete_site` needs `name`, `site_url` and `site_id`. Copy all three from `list_sites` or
+`get_site`, and pass `site_url: null` only if the site has no URL. The server deletes nothing if the
+name or the URL does not match the site. Claude Code also asks the user to approve the call.
+
+The script takes the site id. It deletes only when `--confirm` repeats the site's URL:
 
 ```bash
 manage_site.py <site_id> --delete --confirm https://monte-verde.brila.ai
