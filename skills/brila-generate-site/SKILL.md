@@ -190,6 +190,9 @@ exporting HTML/JSON are all in **[REFERENCE.md](REFERENCE.md)** — read it when
 has an MCP tool (preferred when connected) and a curl equivalent (the fallback); REFERENCE covers
 both. (An embeddable reviews widget from a site is a separate skill, `brila-widget`.)
 
+**An edit replaces the whole section.** Read the section first, then send back every field it
+returned, with your change in place. A field you leave out is erased.
+
 ## Notes
 
 - The skill only operates on the authenticated account's own data; each generated site belongs to that user.

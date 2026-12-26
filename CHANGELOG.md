@@ -5,6 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com); versioning: [SemVer](htt
 The plugin version lives in three manifests that have to agree: `plugin.json`,
 `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
 
+## [0.4.3] — 2026-12-26
+
+A documentation fix for section editing. The script, the generation flow and the MCP path are
+unchanged.
+
+### Fixed
+
+- **A section edit could erase content.** The API replaces a section with what it receives, but the
+  docs said to send only the changed fields. The docs now say to read the section, change the field
+  and send the whole `data` back.
+
 ## [0.4.2] — 2026-09-07
 
 Windows fixes. The script and the skill docs assumed a UTF-8 locale, a `python3` on PATH and the
