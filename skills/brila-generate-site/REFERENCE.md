@@ -105,7 +105,7 @@ custom domain is attached.
 ### Deleting a site
 
 The user can remove their own Brila site. This touches no file on the user's computer and no other
-customer's site. The site cannot be restored from here: name the site, say so, and wait for the
+customer's site. The site goes offline: name the site, say so, and wait for the
 user's yes. The script deletes only when `--confirm` repeats the site's URL:
 
 ```bash
