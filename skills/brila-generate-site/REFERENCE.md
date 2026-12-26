@@ -117,30 +117,35 @@ hero headline", "edit the about text"), call the section endpoints directly. You
 it's the `id` from the earlier generation `done` line; if you don't have it, ask the user for the live
 URL (a site's id is stable across edits).
 
-The flow is **read → edit → PUT**:
+**An update replaces the whole section: a field you leave out is erased.** The flow is **read the
+section → change the field → send the whole `data` back**. Over MCP: `get_section`, change the value
+inside `data`, then `update_section` with that whole `data` object. With curl:
 
 ```bash
 # section names
 curl -s "$BRILA_API_BASE/api/public/v1/sites/$SITE_ID/sections" -H "Api-Key: $BRILA_API_KEY"
 
 # read one section: current data + a read-only $schema telling you exactly what's editable
-curl -s "$BRILA_API_BASE/api/public/v1/sites/$SITE_ID/sections/$NAME" -H "Api-Key: $BRILA_API_KEY"
+curl -s "$BRILA_API_BASE/api/public/v1/sites/$SITE_ID/sections/$NAME" -H "Api-Key: $BRILA_API_KEY" \
+  -o section.json
 
-# update: send ONLY the editable fields, under `data`
+# update: write body.json as {"data": …} with the WHOLE `data` object from section.json
+# (`$schema` can be dropped) and your change in place
 curl -s -X PUT "$BRILA_API_BASE/api/public/v1/sites/$SITE_ID/sections/$NAME" \
   -H "Api-Key: $BRILA_API_KEY" -H "Content-Type: application/json" \
-  -d '{"data": {"headline": "New headline"}}'
+  --data-binary @body.json
 ```
 
 Rules:
 - **Always read the section first.** The response's read-only `data.$schema` tells you exactly which
   fields you may change (names, types, `required`, sizes). Only edit fields the schema allows.
-- **Send just the editable fields** under `data`. Do **not** send `$schema` or `_meta` back — the
-  server ignores them and validates your `data` against the stored schema.
+- **Send every field you read**, changed or not, under `data`. You don't need `$schema` or `_meta` —
+  the server ignores them and validates your `data` against the stored schema.
 - **Image fields must be a Brila-hosted URL.** Upload the image first (see below) and use the returned
   `asset.url`; external image URLs are rejected (`422 SITE_SECTION_INVALID_URL`). Keep an existing image
   by leaving its current URL unchanged.
-- `"disabled": true|false` (top-level, next to `data`) hides/shows a whole section.
+- `"disabled": true|false` (top-level, next to `data`) hides/shows a whole section. Send it with the
+  whole `data` too.
 - After a successful PUT the site **re-renders in the background** — tell the user the live URL will
   reflect the change shortly; re-read the section or re-export to confirm.
 
@@ -161,8 +166,9 @@ curl -s -X POST "$BRILA_API_BASE/api/public/v1/uploads" \
 #     "created_at": <epoch ms> }
 ```
 
-Put `asset.url` into the section's image field in a `PUT` (above). `GET /v1/uploads` lists your uploads
-and `DELETE /v1/uploads/{id}` removes one. Allowed types: png, jpeg, webp, svg.
+Put `asset.url` into the section's image field and `PUT` the whole `data` (above).
+`GET /v1/uploads` lists your uploads and `DELETE /v1/uploads/{id}` removes one. Allowed types: png,
+jpeg, webp, svg.
 
 ## Other formats (HTML / JSON)
 
