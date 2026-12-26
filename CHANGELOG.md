@@ -38,6 +38,7 @@ flow is unchanged.
   color and font.
 - A key pasted into the chat is no longer used: the skills ask the user to revoke it.
 - The checkout tool is used only when the user asks to subscribe.
+- The agent asks for the user's yes before it deletes a site or changes a domain.
 
 ## [0.4.3] — 2026-12-26
 

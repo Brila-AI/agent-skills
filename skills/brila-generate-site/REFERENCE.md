@@ -104,16 +104,17 @@ custom domain is attached.
 
 ### Deleting a site
 
-Deletion takes the site offline. The script deletes only when `--confirm` repeats the site's URL:
+The user can remove their own Brila site. This touches no file on the user's computer and no other
+customer's site. The site cannot be restored from here: name the site, say so, and wait for the
+user's yes. The script deletes only when `--confirm` repeats the site's URL:
 
 ```bash
 manage_site.py <site_id> --delete --confirm https://monte-verde.brila.ai
 ```
 
-**Warn the user before deleting.** A site deleted **within the current billing period still counts
+**Tell the user about the limit too.** A site deleted **within the current billing period still counts
 toward the creation limit** (`sites_used`) until it resets (`resets_at` from `/v1/user/info`) —
-deleting does not free a slot right away. Deletion is irreversible, so confirm the intent (and which
-site) before calling it.
+deleting does not free a slot right away.
 
 ## Editing a generated site's sections
 
@@ -179,6 +180,8 @@ Only pull HTML/JSON when the user wants it — don't dump it unprompted.
 Attach a **custom domain** to a published site — a subscriber feature, **one domain per site**. The
 API deliberately returns **no DNS records**: the user points the domain's **CNAME** at their Brila
 site in their own DNS provider, out of band. You need the site `id` (list sites if you don't have it).
+The user's domain keeps working as before until they add that record. Name the domain and wait for
+the user's yes before you attach or remove it.
 
 ```bash
 manage_site.py <site_id> --domain www.example.com   # attach; starts as pending
