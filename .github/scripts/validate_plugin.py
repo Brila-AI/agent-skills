@@ -186,13 +186,13 @@ check('the export is written with newline="\\n"',
 
 # --- 7. the documented commands can actually run on Windows -------------------
 DOCS = ("skills/brila-generate-site/SKILL.md", "commands/generate-site.md",
-        "skills/brila-widget/SKILL.md")
+        "skills/brila-widget/SKILL.md", "skills/brila-generate-site/REFERENCE.md")
 
 # One line, one invocation: "python3 ./scripts/x.py" or "python3 skills/.../x.py" are both relative
 # (an old whole-file regex required "scripts/" to sit directly after whitespace, so any other
 # prefix slipped past). \S* eats whatever precedes the filename — "./", a full relative path, a
 # quote, or $CLAUDE_PLUGIN_ROOT — so the captured group is the whole path token to classify below.
-INVOCATION = re.compile(r"(?:python3?|py\s+-3)\s+(\S*brila_generate\.py)")
+INVOCATION = re.compile(r"(?:python3?|py\s+-3)\s+(\S*(?:brila_generate|build_widget|manage_site)\.py)")
 
 for rel in DOCS:
     text = (REPO / rel).read_text(encoding="utf-8")
@@ -219,22 +219,14 @@ for rel in DOCS:
         check(f"{rel}: names the Windows interpreter", "py -3" in text,
               "python.org's installer creates no python3, and the Store stub exits without running")
 
-widget = (REPO / "skills/brila-widget/SKILL.md").read_text(encoding="utf-8")
-one_liner = next((ln for ln in widget.splitlines()
-                   if "json.dumps" in ln and ("python3 -c" in ln or "py -3 -c" in ln)), None)
-if one_liner is None:
-    no_line_detail = "no line with `python3 -c`/`py -3 -c` and json.dumps found in skills/brila-widget/SKILL.md"
-    check("the widget one-liner reads the section as UTF-8", False, no_line_detail)
-    check("the widget one-liner writes UTF-8 whatever the console code page is", False, no_line_detail)
-    check("the widget one-liner still escapes <", False, no_line_detail)
-else:
-    check("the widget one-liner reads the section as UTF-8", 'encoding="utf-8"' in one_liner,
-          f"open() without encoding uses the ANSI code page: {one_liner[:120]}")
-    check("the widget one-liner writes UTF-8 whatever the console code page is",
-          "stdout.buffer.write" in one_liner,
-          f"print() of non-ASCII raises UnicodeEncodeError on a cp866 console: {one_liner[:120]}")
-    check("the widget one-liner still escapes <", "\\u003c" in one_liner,
-          "that escape is what stops a review containing </script> from closing the block")
+builder = (REPO / "skills/brila-widget/scripts/build_widget.py").read_text(encoding="utf-8")
+check("the widget builder reads the response as UTF-8", 'encoding="utf-8",\n' in builder,
+      "without encoding= Python decodes with the ANSI code page on Windows")
+check('the widget is written as UTF-8 with newline="\\n"',
+      'open(out, "w", encoding="utf-8", newline="\\n")' in builder,
+      "open() without encoding uses the ANSI code page")
+check("the widget builder escapes <", '.replace("<", "\\\\u003c")' in builder,
+      "that escape is what stops a review containing </script> from closing the block")
 
 print()
 print(f"{len(failures)} failure(s)" if failures else "ALL CHECKS PASSED")

@@ -45,3 +45,16 @@ jobs:
         with:
           python-version: '3.x'
       - run: python .github/scripts/smoke_cli.py
+      - run: python .github/scripts/smoke_reviews.py
+      - run: python .github/scripts/smoke_manage_site.py
+      - run: python .github/scripts/smoke_generate.py
+      # The form the skill documents: a quoted $CLAUDE_PLUGIN_ROOT path in a POSIX shell, which on
+      # Windows is Git Bash and gets the root with backslashes.
+      - name: documented invocations start
+        shell: bash
+        env:
+          CLAUDE_PLUGIN_ROOT: ${{ github.workspace }}
+        run: |
+          python "$CLAUDE_PLUGIN_ROOT/skills/brila-generate-site/scripts/brila_generate.py" --help
+          python "$CLAUDE_PLUGIN_ROOT/skills/brila-generate-site/scripts/manage_site.py" --help
+          python "$CLAUDE_PLUGIN_ROOT/skills/brila-widget/scripts/build_widget.py" --help

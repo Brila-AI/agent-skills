@@ -11,6 +11,7 @@ case has to satisfy every earlier gate to reach the one it tests. That is why so
 dummy key. The key is a literal, not a secret: nothing here reaches the network.
 """
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -114,6 +115,45 @@ with tempfile.TemporaryDirectory() as empty:
 
 expect_error("no URL and no --resume reports MISSING_INPUT", [],
              base_env(BRILA_API_KEY="test_key"), "MISSING_INPUT")
+
+# The API base receives the key, so only brila.ai and loopback pass without the opt-in.
+for base in ("https://evil.example", "https://brila.ai.evil.example", "http://api.brila.ai",
+             "https://api.brila.ai@evil.example"):
+    expect_error(f"base {base} is refused", ["--resume", "gen_x", "--base", base],
+                 base_env(BRILA_API_KEY="test_key"), "BASE_NOT_ALLOWED")
+
+with tempfile.TemporaryDirectory() as empty:
+    # An empty PATH stops the run at CURL_NOT_FOUND, which proves the base passed without a request.
+    for base, extra in (("https://api.brila.ai", {}), ("http://127.0.0.1:9", {}),
+                        ("https://tunnel.example", {"BRILA_ALLOW_CUSTOM_BASE": "1"})):
+        expect_error(f"base {base} is accepted", ["--resume", "gen_x", "--base", base],
+                     base_env(PATH=empty, BRILA_API_KEY="test_key", **extra), "CURL_NOT_FOUND")
+    expect_error("a --md-out that is not Markdown is refused",
+                 ["--resume", "gen_x", "--md-out", os.path.join(empty, "authorized_keys")],
+                 base_env(BRILA_API_KEY="test_key"), "BAD_OUTPUT_PATH")
+
+# The server chooses site_name and the export body, so neither may steer the write.
+spec = importlib.util.spec_from_file_location("brila_generate", SCRIPT)
+script = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(script)
+
+
+def helper(name, *args):
+    """The helper's result, or the exception it raised — a missing helper is a FAIL, not a crash."""
+    try:
+        return getattr(script, name)(*args)
+    except Exception as e:  # noqa: BLE001
+        return e
+
+
+for raw, want in (("monte-verde", "monte-verde.md"), ("../../etc/passwd", "passwd.md"),
+                  ("..\\..\\x", "x.md"), (".bashrc", "bashrc.md"), ("", "gen_x.md")):
+    got = helper("safe_site_filename", raw, "gen_x")
+    check(f"site_name {raw!r} becomes {want}", got == want, f"got {got!r}")
+
+for label, body in (("over the size cap", "x" * 1025), ("with a NUL byte", "a\x00b")):
+    got = helper("check_export_body", body, 1024)
+    check(f"an export {label} is refused", isinstance(got, ValueError), f"got {type(got).__name__}")
 
 print()
 print(f"{len(failures)} failure(s)" if failures else "ALL CHECKS PASSED")

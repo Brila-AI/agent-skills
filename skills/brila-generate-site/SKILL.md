@@ -48,6 +48,8 @@ reviews widget from a site is a separate skill, `brila-widget`.)
     have them confirm and re-run.
 
 The API base defaults to production `https://api.brila.ai`; override with `BRILA_API_BASE` only if asked.
+The script sends the key only to `brila.ai`, its subdomains, or loopback. For any other host the user
+sets `BRILA_ALLOW_CUSTOM_BASE=1` themselves — **never set it for them**.
 
 ## Never let the user wait in silence (both paths)
 
@@ -86,8 +88,9 @@ Everything else is a matching tool — prefer these over curl when the MCP serve
 `upload_image` / `list_uploads` / `delete_upload`; domains
 `add_domain` / `remove_domain` / `verify_domain` (or the one-step `connect_domain`);
 `set_section_image` (upload + set on a section in one call); `analyze_reviews`; `account_info`;
-`create_subscription_checkout` (start a subscription purchase — returns a payment link to give the user;
-works without an active subscription, so use it when the user needs to subscribe).
+`create_subscription_checkout` (only when the user asks to subscribe: it returns a link to the
+provider's payment page, the user pays there themselves, and you never enter payment details; it works
+without an active subscription).
 
 MCP tool errors carry the API's `type` / `message` — translate them for the user (see "Handling
 errors"); the meanings are the same as the script path.
@@ -114,7 +117,8 @@ running the script. Requires `curl` and Python 3 (see the README for dependencie
 Useful flags: `--api-key-file <path>` (a file holding the key, when it isn't in `BRILA_API_KEY` —
 there is deliberately no `--api-key`), `--md-out <path.md>` (where to write
 the Markdown; by default the **project root** — `$CLAUDE_PROJECT_DIR` if set, else the current
-directory — as `<site_name>.md`), `--base <url>`, `--poll-interval <sec>` (default 10),
+directory — as `<site_name>.md`, or `<site_name>-2.md` if that name holds something else; an explicit
+path must end in `.md`, sit in an existing directory and not be a symlink), `--base <url>`, `--poll-interval <sec>` (default 10),
 `--timeout <sec>` (default 600), `--resume <generation_id>` (poll + export an existing job instead of
 creating a new one — see below).
 
@@ -174,6 +178,10 @@ same `type` / `message` the script surfaces in its `{"error":...}` line. Common 
   and let the user know that key is now in their shell history.
 - `CURL_NOT_FOUND` — the script routes every request through `curl` and it isn't on PATH: ask the user
   to install it, or on Windows to run from Git Bash (which ships one).
+- `BASE_NOT_ALLOWED` — the API base is not a host the script sends the key to; fix `BRILA_API_BASE` / `--base`.
+- `BAD_OUTPUT_PATH` — the output path is not a usable `.md` file; pick another path (`--md-out`).
+- `EXPORT_REJECTED` — the export was not Markdown text or was over 10 MB, so nothing was written. The site
+  exists: re-export it, do not regenerate.
 - `403 SUBSCRIPTION_REQUIRED` — the API is a subscriber feature; an active Brila subscription is required.
 - `403 SITE_LIMIT_REACHED` — all site slots on the plan are used for this period; free a slot or upgrade.
 - `422 INSUFFICIENT_REVIEWS` — the business has too few reviews to generate a quality site.
@@ -187,11 +195,12 @@ The **full error table** (including editing/upload/domain errors) is in [REFEREN
 
 Listing sites, editing sections, uploading images, attaching a custom domain, deleting a site, and
 exporting HTML/JSON are all in **[REFERENCE.md](REFERENCE.md)** — read it when the user asks. Each
-has an MCP tool (preferred when connected) and a curl equivalent (the fallback); REFERENCE covers
-both. (An embeddable reviews widget from a site is a separate skill, `brila-widget`.)
+has an MCP tool (preferred when connected) and a fallback (the bundled `manage_site.py`, or curl for
+export); REFERENCE covers both. (An embeddable reviews widget from a site is a separate skill,
+`brila-widget`.)
 
-**An edit replaces the whole section.** Read the section first, then send back every field it
-returned, with your change in place. A field you leave out is erased.
+**An edit replaces the whole section.** When you edit over MCP, send back every field that
+`get_section` returned, with your change in place. A field you leave out is erased.
 
 ## Notes
 

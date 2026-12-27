@@ -110,8 +110,9 @@ intent):
 - **`/brila:widget <site id or live URL>`** — build a self-contained, embeddable **reviews widget** from
   a generated site's content, styled to match the store it will live on (Shopify / WordPress / Webflow).
 
-Both need an active subscription (over MCP you sign in with OAuth; only the script fallback uses an API
-key). Section editing, image uploads, custom domains, and
+Both need an active subscription. Over MCP you sign in with OAuth. The script fallback and the reviews
+widget use an API key: the widget is written by a bundled script, so review text never passes through
+the agent. Section editing, image uploads, custom domains, and
 listing/deleting sites all work by asking in plain language ("change the hero headline", "point
 example.com at my site") — the skill calls the API directly.
 
@@ -122,7 +123,9 @@ site) and `brila-widget` (build the embeddable reviews widget). You don't pick �
 
 - `BRILA_API_KEY` — your API key. Never passed as a command-line argument; there is no `--api-key` flag.
 - `BRILA_API_KEY_FILE` — path to a file holding the key instead (same as `--api-key-file`).
-- `BRILA_API_BASE` — API base (defaults to `https://api.brila.ai`).
+- `BRILA_API_BASE` — API base (defaults to `https://api.brila.ai`). The script sends the key only to
+  `brila.ai`, its subdomains (https), or loopback.
+- `BRILA_ALLOW_CUSTOM_BASE` — set to `1` to let the script use another https host (a tunnel, for example).
 
 ## Issues
 
