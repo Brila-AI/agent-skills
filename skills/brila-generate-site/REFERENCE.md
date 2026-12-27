@@ -55,7 +55,7 @@ itself is wrong — the script only checks that a key exists, the API validates 
 | Account / budget | `account_info` | `GET /v1/user/info` |
 | Start a subscription purchase | `create_subscription_checkout` | — (MCP only; returns a payment link) |
 | List / get site | `list_sites` / `get_site` | `manage_site.py --sites` |
-| Delete a site | `delete_site` | `manage_site.py <id> --delete --confirm <site URL>` |
+| Delete a site | `delete_site` | `manage_site.py <id> --delete --confirm <site URL or name>` |
 | List / read / edit section | `list_sections` / `get_section` / `update_section` | `manage_site.py <id> --list` / `<section> --copy` / `--set` |
 | Set a section image (upload + set) | `set_section_image` | `manage_site.py <id> <section> --image image=<file>` |
 | Upload / list / delete image | `upload_image` / `list_uploads` / `delete_upload` | `POST`/`GET`/`DELETE /v1/uploads[/{id}]` |
@@ -100,7 +100,8 @@ manage_site.py --sites
 ```
 
 Match on the URL. The list holds 100 sites per page; use `--page 2` for more. `domain` appears when a
-custom domain is attached.
+custom domain is attached. A site that is not published has `"url": null` and shows its `name`
+instead. A site with no built pages is not in the list; its id is in the generation output.
 
 ### Deleting a site
 
@@ -117,6 +118,10 @@ The script takes the site id. It deletes only when `--confirm` repeats the site'
 ```bash
 manage_site.py <site_id> --delete --confirm https://monte-verde.brila.ai
 ```
+
+A site with no URL is confirmed by its name, or by its id if it has no name:
+`--delete --confirm "Monte Verde"`. A refusal for such a site shows the `name`: show it to the user
+and get their yes before you repeat the command.
 
 **Tell the user about the limit too.** A site deleted **within the current billing period still counts
 toward the creation limit** (`sites_used`) until it resets (`resets_at` from `/v1/user/info`) —

@@ -5,7 +5,8 @@ The script reads a section, changes the fields named on the command line, and wr
 back. The API replaces a section with what it receives, so the script always sends every field.
 Stdout carries one JSON line with section names, field names, limits and counts. --copy and --show
 also print the site's own copy (titles, headlines, descriptions). Customer quotes, review text and
-reviewer names are never printed.
+reviewer names are never printed. A business name is printed only for a site that has no live URL,
+because --delete then takes the name as its confirmation.
 
     manage_site.py --sites
     manage_site.py <site_id> --list
@@ -15,6 +16,7 @@ reviewer names are never printed.
     manage_site.py <site_id> <section> --disable | --enable
     manage_site.py <site_id> --domain www.example.com | --domain-verify | --domain-remove
     manage_site.py <site_id> --delete --confirm https://the-site.brila.ai
+    manage_site.py <site_id> --delete --confirm "Business name"    (a site with no live URL)
 
 The API key and the API base are handled exactly as in brila_generate.py. On Windows call the
 interpreter `py -3`.
@@ -27,6 +29,7 @@ import re
 import shutil
 import sys
 import tempfile
+import unicodedata
 
 from brila_generate import (ALLOW_CUSTOM_BASE_ENV, InputRefused, api_request, emit, resolve_api_key,
                             resolve_base, safe_json)
@@ -44,16 +47,20 @@ IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 _NAME = re.compile(r"[A-Za-z0-9_]{1,64}\Z")
 _ERROR_NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}\Z")
-_URL = re.compile(r"https://[a-z0-9.-]{1,120}/?\Z")
+_URL = re.compile(r"https://[A-Za-z0-9.-]{1,120}(/[A-Za-z0-9._~/-]{0,200})?\Z")
 _DOMAIN = re.compile(r"(?=.{1,253}\Z)(?:[a-z0-9-]{1,63}\.)+[a-z0-9-]{2,63}\Z")
+# Besides letters, marks and digits, what a printed business name may hold. The name comes from a
+# listing and ends up in a shell argument, so quotes, `$`, backticks and backslashes are dropped.
+NAME_PUNCTUATION = frozenset(" .,&'\u2019()-")
 
 
 class Refused(ValueError):
     """A value the script will not act on. `code` is the error name it reports."""
 
-    def __init__(self, code, message):
+    def __init__(self, code, message, **details):
         super().__init__(message)
         self.code = code
+        self.details = details
 
 
 class ApiFailed(Exception):
@@ -190,16 +197,33 @@ def edited_data(current, edits):
     return data
 
 
+def safe_name(value):
+    """A business name that is harmless on a command line, or an empty string."""
+    text = unicodedata.normalize("NFC", str(value or ""))
+    kept = "".join(c for c in text
+                   if c in NAME_PUNCTUATION or unicodedata.category(c)[0] in "LMN")
+    return " ".join(kept.split())[:200]
+
+
+def printable_url(site):
+    url = str(site.get("site_url") or "")
+    return url if _URL.match(url) else None
+
+
+def site_row(site):
+    """Id, live URL and domain. A site without a URL also gets its name, to tell it apart."""
+    row = {"id": site["id"], "url": printable_url(site)}
+    if row["url"] is None:
+        row["name"] = safe_name(site.get("name")) or None
+    if site.get("domain"):
+        row["domain"] = domain_row(site["domain"])
+    return row
+
+
 def list_sites(api, page):
-    """Ids, live URLs and domains only: a name and description come from the business listing."""
     body = api.call("GET", f"/sites?per_page=100&page={page}")
-    rows = []
-    for site in body.get("sites") or []:
-        if _ID.match(str(site.get("id") or "")) and _URL.match(str(site.get("site_url") or "")):
-            row = {"id": site["id"], "url": site["site_url"]}
-            if site.get("domain"):
-                row["domain"] = domain_row(site["domain"])
-            rows.append(row)
+    rows = [site_row(site) for site in body.get("sites") or []
+            if _ID.match(str(site.get("id") or ""))]
     return {"event": "sites", "total": int(body.get("total") or len(rows)), "sites": rows}
 
 
@@ -222,15 +246,30 @@ def change_domain(api, args):
     return {"event": "domain_removed"}
 
 
+def confirms(confirm, site_id, site):
+    """True when `confirm` repeats the live URL. A site without one is confirmed by its name, and a
+    site that also has no usable name by its id."""
+    wanted = (confirm or "").strip()
+    url = str(site.get("site_url") or "")
+    if url and wanted.rstrip("/").lower() == url.rstrip("/").lower():
+        return True
+    if printable_url(site):
+        return False
+    name = safe_name(site.get("name")).casefold()
+    return safe_name(wanted).casefold() == name if name else wanted == site_id
+
+
 def delete_site(api, args):
-    """Delete only when --confirm repeats this site's live URL."""
-    url = str(api.call("GET", f"/sites/{args.site_id}").get("site_url") or "")
-    wanted = (args.confirm or "").strip().rstrip("/").lower()
-    if not wanted or wanted != url.rstrip("/").lower():
+    """Delete only when --confirm names this site: see confirms()."""
+    site = api.call("GET", f"/sites/{args.site_id}")
+    url = printable_url(site)
+    named = {} if url else {"name": safe_name(site.get("name")) or None}
+    if not confirms(args.confirm, args.site_id, site):
         raise Refused("CONFIRM_MISMATCH",
-                      "--delete needs --confirm with the live URL of this site (see --sites)")
+                      "--delete needs --confirm with the live URL of this site, or with its name "
+                      "if it has no URL (see --sites)", **named)
     api.call("DELETE", f"/sites/{args.site_id}")
-    return {"event": "deleted", "url": url if _URL.match(url) else None}
+    return {"event": "deleted", "url": url, **named}
 
 
 def read_line(args, data):
@@ -290,7 +329,8 @@ def parse_args():
     parser.add_argument("--domain-verify", action="store_true", help="check the domain now")
     parser.add_argument("--domain-remove", action="store_true", help="detach the domain")
     parser.add_argument("--delete", action="store_true", help="remove the site; needs --confirm")
-    parser.add_argument("--confirm", metavar="SITE_URL", help="the live URL of the site to remove")
+    parser.add_argument("--confirm", metavar="URL_OR_NAME",
+                        help="the live URL of the site to remove, or its name if it has no URL")
     parser.add_argument("--api-key-file", default=os.environ.get("BRILA_API_KEY_FILE"))
     parser.add_argument("--base", default=os.environ.get("BRILA_API_BASE", "https://api.brila.ai"))
     return parser.parse_args()
@@ -344,7 +384,7 @@ def main():
     try:
         line, code = run(args), 0
     except Refused as e:
-        line, code = {"error": e.code, "message": str(e)}, 2
+        line, code = {"error": e.code, "message": str(e), **e.details}, 2
     except ApiFailed as e:
         line, code = e.line, 1
     except (OSError, ValueError) as e:

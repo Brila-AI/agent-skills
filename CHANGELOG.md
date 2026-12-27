@@ -21,7 +21,8 @@ flow is unchanged.
 
 - `scripts/manage_site.py`: lists sites, edits, hides and shows sections, uploads images, manages the
   custom domain and deletes a site. Every edit sends the whole section. Deletion requires `--confirm`
-  with the site's URL. It replaces the hand-written curl commands.
+  with the site's URL, or with its name if the site has no URL. It replaces the hand-written curl
+  commands.
 
 ### Changed
 

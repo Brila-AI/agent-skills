@@ -42,6 +42,15 @@ SECTION = {
 # The API replaces a section with what it receives, so every write must carry every field.
 FULL = {key: value for key, value in SECTION.items() if key not in ("$schema", "_meta")}
 CDN_URL = "https://cdn.example/a.png"
+# Sites that have no live URL yet: the name is what --confirm repeats. It comes from a business
+# listing and ends up on a command line, so it carries characters a shell would act on.
+DRAFT_NAME = 'Joe\'s "Best" $(id) `Café`!'
+DRAFT_SHOWN = "Joe's Best (id) Café"
+UNPUBLISHED = {
+    "d1": {"name": DRAFT_NAME, "site_url": None},
+    "d2": {"name": "", "site_url": None},
+}
+MIXED_URL = "https://Shop.brila.ai/Menu-1"
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -76,9 +85,12 @@ class Api(BaseHTTPRequestHandler):
             "/sites/g1/sections/hero": {"name": "hero", "disabled": False, "data": SECTION},
             "/sites/g1/sections/advantages": {"name": "advantages", "data": QUOTES},
             "/sites/g1": {"name": "Mock", "site_name": "mock", "site_url": "https://mock.brila.ai"},
-            "/sites": {"total": 1, "sites": [{"id": "g1", "name": f"{MARK} name",
-                                             "description": f"{MARK} description",
-                                             "site_url": "https://mock.brila.ai"}]},
+            "/sites": {"total": 4, "sites": [
+                {"id": "g1", "name": f"{MARK} name", "description": f"{MARK} description",
+                 "site_url": "https://mock.brila.ai"},
+                {"id": "u1", "name": f"{MARK} name", "site_url": MIXED_URL},
+                *({"id": site_id, **site} for site_id, site in UNPUBLISHED.items())]},
+            **{f"/sites/{site_id}": site for site_id, site in UNPUBLISHED.items()},
         }
         body = replies.get(self.route())
         self.reply(200 if body else 404, body or {"type": "NOT_FOUND"})
@@ -137,9 +149,13 @@ with tempfile.TemporaryDirectory() as tmp:
         return res
 
     res = run(EDIT, ["--sites", "--base", BASE], tmp)
-    check("edit: lists sites by id and URL only",
-          last_event(res).get("sites") == [{"id": "g1", "url": "https://mock.brila.ai"}]
+    rows = last_event(res).get("sites")
+    check("edit: lists sites by id and URL, without names",
+          rows[:2] == [{"id": "g1", "url": "https://mock.brila.ai"}, {"id": "u1", "url": MIXED_URL}]
           and MARK not in res.stdout + res.stderr, res.stdout + res.stderr)
+    check("edit: lists a site without a URL with a shell-safe name",
+          rows[2:] == [{"id": "d1", "url": None, "name": DRAFT_SHOWN},
+                       {"id": "d2", "url": None, "name": None}], str(rows))
     res = edit("--list")
     check("edit: lists the section names", last_event(res).get("sections") == ["hero", "advantages"],
           res.stdout + res.stderr)
@@ -209,6 +225,35 @@ with tempfile.TemporaryDirectory() as tmp:
     check("delete: the site's own URL deletes it",
           writes == ["DELETE /sites/g1"] and last_event(res).get("event") == "deleted",
           f"{writes} {res.stdout}")
+    res = edit("--delete", "--confirm", "Mock")
+    check("delete: the name does not replace the URL of a live site",
+          last_event(res).get("error") == "CONFIRM_MISMATCH" and not writes
+          and "name" not in last_event(res), f"{writes} {res.stdout}")
+
+    def delete(site_id, *confirm):
+        writes.clear()
+        return run(EDIT, [site_id, "--delete", *confirm, "--base", BASE], tmp)
+
+    for wrong in ([], ["--confirm", ""], ["--confirm", "  "], ["--confirm", "Joe's"],
+                  ["--confirm", "d1"], ["--confirm", "https://mock.brila.ai"]):
+        res = delete("d1", *wrong)
+        check(f"delete draft: {wrong[1:] or 'no --confirm'} deletes nothing",
+              last_event(res).get("error") == "CONFIRM_MISMATCH" and not writes,
+              f"{writes} {res.stdout}")
+    check("delete draft: the refusal shows the shell-safe name",
+          last_event(res).get("name") == DRAFT_SHOWN, res.stdout)
+    for right in (DRAFT_SHOWN, DRAFT_NAME, "  joe's best  (ID)   café "):
+        res = delete("d1", "--confirm", right)
+        check(f"delete draft: the name {right!r} deletes it",
+              writes == ["DELETE /sites/d1"]
+              and last_event(res) == {"event": "deleted", "url": None, "name": DRAFT_SHOWN},
+              f"{writes} {res.stdout}")
+    res = delete("d2", "--confirm", "d9")
+    check("delete draft without a name: a wrong value deletes nothing",
+          last_event(res).get("error") == "CONFIRM_MISMATCH" and not writes, f"{writes} {res.stdout}")
+    res = delete("d2", "--confirm", "d2")
+    check("delete draft without a name: its id deletes it",
+          writes == ["DELETE /sites/d2"], f"{writes} {res.stdout}")
 
     res = edit("--domain", "www.example.com")
     check("domain: attaches it",
